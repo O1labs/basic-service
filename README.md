@@ -100,7 +100,7 @@ With `setup_mode: k8s` the role renders Helm values from the same variables used
 | `k8s_service_type` | Service type | `ClusterIP` |
 | `k8s_ingress_enabled` | Enable the chart ingress | `false` |
 | `k8s_ingress_class` | Ingress class name | `nginx` |
-| `k8s_ingress_host` | Ingress hostname; defaults to the service name | `""` |
+| `k8s_ingress_host` | Ingress hostname | `""` |
 | **Observability and metadata** | | |
 | `k8s_service_monitor_enabled` | Enable the chart ServiceMonitor (requires the Prometheus Operator CRDs) | `false` |
 | `k8s_service_monitor_path` | Metrics path for the ServiceMonitor | `/metrics` |
