@@ -22,6 +22,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install ansible-lint==24.12.2 ansible-compat==26.6.0 yamllint==1.35.1 ansible-core==2.16.3
           yamllint --config-file ./tests/yaml-lint.yml .
+          ansible-galaxy collection install -r requirements.yml || ansible-galaxy collection install -r requirements.yml || ansible-galaxy collection install git+https://github.com/ansible-collections/ansible.posix.git,2.2.2 git+https://github.com/ansible-collections/community.library_inventory_filtering.git,1.1.5 git+https://github.com/ansible-collections/community.docker.git,5.4.0 git+https://github.com/ansible-collections/community.general.git,13.5.0 git+https://github.com/ansible-collections/kubernetes.core.git,6.6.0
           ansible-lint --config-file ./tests/ansible-lint.yml .
 
       - name: Set up Helm
@@ -75,8 +76,8 @@ jobs:
 
       - name: Install Ansible Galaxy dependencies
         run: |
-          ansible-galaxy install -r tests/molecule/requirements.yml
-          ansible-galaxy collection install -r requirements.yml
+          ansible-galaxy role install -r tests/molecule/requirements.yml
+          ansible-galaxy collection install -r requirements.yml || ansible-galaxy collection install -r requirements.yml || ansible-galaxy collection install git+https://github.com/ansible-collections/ansible.posix.git,2.2.2 git+https://github.com/ansible-collections/community.library_inventory_filtering.git,1.1.5 git+https://github.com/ansible-collections/community.docker.git,5.4.0 git+https://github.com/ansible-collections/community.general.git,13.5.0 git+https://github.com/ansible-collections/kubernetes.core.git,6.6.0
 
       - name: Start Docker
         run: |

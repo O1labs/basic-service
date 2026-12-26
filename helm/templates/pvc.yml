@@ -4,7 +4,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ .name }}-pvc
-  namespace: {{ .namespace }}
+  namespace: {{ .namespace | default $.Values.namespace }}
 spec:
     accessModes:
         - {{ .accessModes }}

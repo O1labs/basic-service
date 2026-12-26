@@ -54,7 +54,13 @@ Primary application container specification.
   startupProbe:
     {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- if or .Values.extraVolumeMounts .Values.deployStatefulSet }}
+  {{- $hasPvcMount := false }}
+  {{- range .Values.persistentVolumeClaim }}
+    {{- if .mountPath }}
+      {{- $hasPvcMount = true }}
+    {{- end }}
+  {{- end }}
+  {{- if or .Values.extraVolumeMounts .Values.deployStatefulSet $hasPvcMount }}
   volumeMounts:
     {{- if .Values.deployStatefulSet }}
     - mountPath: {{ .Values.statefulSetOptions.mountPath }}
@@ -62,6 +68,12 @@ Primary application container specification.
     {{- end }}
     {{- range $mountName, $mountValue := .Values.extraVolumeMounts }}
       {{- toYaml $mountValue | nindent 4 }}
+    {{- end }}
+    {{- range .Values.persistentVolumeClaim }}
+    {{- if .mountPath }}
+    - name: {{ .name }}
+      mountPath: {{ .mountPath }}
+    {{- end }}
     {{- end }}
   {{- end }}
   env:
@@ -80,7 +92,7 @@ imagePullSecrets:
 imagePullSecrets:
   {{- toYaml . | nindent 2 }}
 {{- end }}
-{{- if or .Values.extraVolumes .Values.volumesFromConfigMaps }}
+{{- if or .Values.extraVolumes .Values.volumesFromConfigMaps .Values.persistentVolumeClaim }}
 volumes:
 {{- range $volumeName, $volumeValue := .Values.extraVolumes }}
   {{- toYaml $volumeValue | nindent 2 }}
@@ -89,6 +101,11 @@ volumes:
   - name: {{ $volumeName }}
     configMap:
       name: {{ template "basic-service.name" $ }}-{{ $volumeValue.configMapName }}
+{{- end }}
+{{- range .Values.persistentVolumeClaim }}
+  - name: {{ .name }}
+    persistentVolumeClaim:
+      claimName: {{ .name }}-pvc
 {{- end }}
 {{- end }}
 {{- if .Values.serviceAccountName }}

@@ -53,14 +53,3 @@ Selector labels
 app.kubernetes.io/name: {{ include "basic-service.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
-
-{{/*
-Create the name of the service account to use
-*/}}
-{{- define "basic-service.serviceAccountName" -}}
-{{- if .Values.serviceAccount.create }}
-{{- default (include "basic-service.fullname" .) .Values.serviceAccount.name }}
-{{- else }}
-{{- default "default" .Values.serviceAccount.name }}
-{{- end }}
-{{- end }}

@@ -79,7 +79,7 @@ ingress:
   enabled: true
   className: {{ k8s_ingress_class | default('nginx') }}
   hosts:
-    - host: {{ k8s_ingress_host | default(name) }}
+    - host: {{ k8s_ingress_host | default(name, true) }}
       paths:
         - path: /
           pathType: Prefix
@@ -90,7 +90,7 @@ hpa:
   enabled: {{ k8s_hpa_enabled | default(false) | bool }}
   targetCPUUtilizationPercentage: {{ k8s_hpa_target_cpu | default(50) }}
 
-{% if k8s_liveness_probe is defined %}
+{% if k8s_liveness_probe is defined and k8s_liveness_probe %}
 livenessProbe: {{ k8s_liveness_probe | to_json }}
 {% elif _k8s_service_target_port is defined %}
 livenessProbe:
@@ -101,7 +101,7 @@ livenessProbe:
   periodSeconds: 20
 {% endif %}
 
-{% if k8s_readiness_probe is defined %}
+{% if k8s_readiness_probe is defined and k8s_readiness_probe %}
 readinessProbe: {{ k8s_readiness_probe | to_json }}
 {% elif _k8s_service_target_port is defined %}
 readinessProbe:
