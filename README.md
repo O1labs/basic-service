@@ -24,6 +24,7 @@ The Helm chart requires Kubernetes 1.19 or later (`kubeVersion: ">=1.19.0-0"`), 
 |   _setup_mode_   |  infrastructure provisioning setup mode (`container, k8s, systemd, install`)  |   `undefined`    |
 |     _name_      |                 name of service to deploy                  |    **required**    |
 |     _command_     |             Command and arguments to execute on startup (omit in `container`/`k8s` to use the image ENTRYPOINT/CMD)              |    ` `    |
+|     _args_     |             Optional `k8s` argument list; otherwise derived from `command` when it is a string              | `undefined` |
 |     _user_     |             service user to setup              |    `<operating-user>`    |
 |     _group_     |             service group to setup              |    `<operating-user>`    |
 |    _config_     |  configuration files associated with the service to mount  |       `{}`       |
@@ -97,10 +98,12 @@ With `setup_mode: k8s` the role renders Helm values from the same variables used
 | `k8s_hpa_enabled` | Enable the chart HPA | `false` |
 | `k8s_hpa_target_cpu` | HPA target CPU utilization percentage | `50` |
 | `k8s_health_check_path` | HTTP path for the generated liveness/readiness probes | `/` |
+| `k8s_liveness_probe` | Optional liveness probe override; empty dict keeps the generated HTTP probe | `{}` |
+| `k8s_readiness_probe` | Optional readiness probe override; empty dict keeps the generated HTTP probe | `{}` |
 | `k8s_service_type` | Service type | `ClusterIP` |
 | `k8s_ingress_enabled` | Enable the chart ingress | `false` |
 | `k8s_ingress_class` | Ingress class name | `nginx` |
-| `k8s_ingress_host` | Ingress hostname | `""` |
+| `k8s_ingress_host` | Ingress hostname; empty falls back to the service name | `""` |
 | **Observability and metadata** | | |
 | `k8s_service_monitor_enabled` | Enable the chart ServiceMonitor (requires the Prometheus Operator CRDs) | `false` |
 | `k8s_service_monitor_path` | Metrics path for the ServiceMonitor | `/metrics` |
