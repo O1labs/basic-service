@@ -33,7 +33,7 @@ The Helm chart requires Kubernetes 1.19 or later (`kubeVersion: ">=1.19.0-0"`), 
 |    _data_dirs_    |  directory mappings to store service runtime/operational data |      `{}`      |
 |  _host_data_dir_  |   host directory for general deployment operations    |    ``    |
 | _setup_iptables_ | manage INPUT iptables rules for configured ingress ports | `false` |
-|     _cpus_      |  CPU resources each deployed service can use (either percentage for systemd or cores for containers)   |      `100`       |
+|     _cpus_      |  CPU resources each deployed service can use (percentage for systemd; cores for containers and k8s)   |      `100`       |
 |    _memory_     | available memory resources each deployed service can use |       `1G`       |
 | _restart_policy_ |                  service restart policy                  | `on-failure` |
 |   _uninstall_   |    whether to remove installed service and artifacts    |     `false`      |
@@ -81,7 +81,7 @@ With `setup_mode: k8s` the role renders Helm values from the same variables used
 | var | description | default |
 | :--- | :--- | :--- |
 | **Helm release** | | |
-| `helm_chart_path` | Path to the Helm chart used for the release (relative paths resolve against the role) | `helm` |
+| `helm_chart_path` | Path to the Helm chart; `helm`, `../helm`, and `../../helm` resolve to the role chart; other values are passed to Helm as-is | `helm` |
 | `helm_namespace` | Namespace to deploy into; also rendered into the chart values | `default` |
 | `helm_create_namespace` | Create the target namespace during the Helm install | `true` |
 | `helm_wait` | Wait for chart resources to become ready | `true` |
