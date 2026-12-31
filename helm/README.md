@@ -4,6 +4,41 @@ Helm chart that supports a basic, cloud-native containerized app in Kubernetes.
 
 Chart version `0.0.1` (`helm/Chart.yaml`).
 
+## Role variables
+
+With `setup_mode: k8s`, the role maps shared vars (`name`, `image`, `command`, `config`, `config_env`, `ports`, `data_dirs`, `cpus`, `memory`) into chart values, then installs the release. Set `helm_render_values_from_role: false` to deploy from `helm_values_path` alone. Chart-only keys can still be passed through that overlay.
+
+`command` is split into chart `command`/`args` when it is a string. Non-empty `k8s_args` replaces the derived args. The reserved playbook key `args` is still accepted and takes precedence when set.
+
+| var | description | default |
+| :--- | :--- | :--- |
+| `helm_chart_path` | Chart path; `helm`, `../helm`, and `../../helm` resolve to the role chart; other values go to Helm as-is | `helm` |
+| `helm_namespace` | Namespace to deploy into; also rendered into chart values | `default` |
+| `helm_create_namespace` | Create the target namespace during Helm install | `true` |
+| `helm_wait` | Wait for chart resources to become ready | `true` |
+| `helm_atomic` | Roll back failed installs and upgrades | `true` |
+| `helm_timeout` | Timeout for Helm operations | `10m` |
+| `helm_render_values_from_role` | Map shared role vars into chart values | `true` |
+| `helm_values_path` | Optional values overlay merged after rendered values (relative paths resolve against the role) | `""` |
+| `helm_rendered_values_path` | Destination for values rendered from role vars | `/tmp/<name>-helm-values.yaml` |
+| `k8s_args` | Container argument list; empty derives args from a string `command` | `[]` |
+| `k8s_deploy_stateful_set` | Render a StatefulSet instead of a Deployment | `false` |
+| `k8s_min_replicas` | Minimum replica count | `1` |
+| `k8s_max_replicas` | Maximum replica count | `1` |
+| `k8s_hpa_enabled` | Enable the chart HPA | `false` |
+| `k8s_hpa_target_cpu` | HPA target CPU utilization percentage | `50` |
+| `k8s_health_check_path` | HTTP path for generated liveness/readiness probes | `/` |
+| `k8s_liveness_probe` | Liveness probe override; empty dict keeps the generated HTTP probe | `{}` |
+| `k8s_readiness_probe` | Readiness probe override; empty dict keeps the generated HTTP probe | `{}` |
+| `k8s_service_type` | Service type | `ClusterIP` |
+| `k8s_ingress_enabled` | Enable the chart ingress | `false` |
+| `k8s_ingress_class` | Ingress class name | `nginx` |
+| `k8s_ingress_host` | Ingress hostname; empty falls back to the service name | `""` |
+| `k8s_service_monitor_enabled` | Enable the chart ServiceMonitor (requires Prometheus Operator CRDs) | `false` |
+| `k8s_service_monitor_path` | Metrics path for the ServiceMonitor | `/metrics` |
+| `k8s_labels` | Extra labels added to rendered resources | `{}` |
+| `k8s_annotations` | Extra annotations added to the workload | `{}` |
+
 ## Values
 
 Defaults below match `helm/values.yaml`. Keys used by templates but omitted from that file are still settable and listed with empty defaults.
@@ -14,7 +49,6 @@ Defaults below match `helm/values.yaml`. Keys used by templates but omitted from
 | namespace             | Namespace within Kubernetes cluster to deploy                                                  |                           `string`                            |  `foo`  |   yes    |
 | createNamespace       | Whether to create the cluster namespace if it does not exist                                   |                            `bool`                             | `true`  |    no    |
 | image                 | Container image of service release                                                             |                           `string`                            | `nginx:1.27` |   yes    |
-| commonName            | Unused by current templates; the role does not render this key, so Helm keeps this default     |                           `string`                            | `foo-service.foo` |    no    |
 | command               | Container command/entrypoint override of service's base Docker image ENTRYPOINT                |                        `list(string)`                         |  `[]`   |    no    |
 | args                  | Arguments to the command/entrypoint override                                                   |                        `list(string)`                         |  `[]`   |    no    |
 | dockercfg             | When set, attach imagePullSecrets named `<name>-dockercfg` (or `<dockercfgOverride>-dockercfg`) |                           `string`                            |   ``    |    no    |
@@ -47,10 +81,9 @@ Defaults below match `helm/values.yaml`. Keys used by templates but omitted from
 | clusterRoles          | Cluster-scoped RBAC Role/Binding definitions                                                   |                            `dict`                             |         |    no    |
 | deployStatefulSet     | Whether to deploy a service as a k8s StatefulSet or standard Deployment workload               |                            `bool`                             | `false` |    no    |
 | podManagementPolicy   | StatefulSet pod management policy                                                              |                           `string`                            | `OrderedReady` | no |
-| statefulSetOptions    | volume claim and other options associated with StatefulSet deployments                         |                            `dict`                             | `{name: data, mountPath: /data, pvcName: ebs, pvcAccessMode: ReadWriteOnce, pvcStorageClass: gp3-ext4, pvcStorageCapacity: 1Gi}` |    no    |
+| statefulSetOptions    | volume claim and other options associated with StatefulSet deployments                         |                            `dict`                             | `{name: data, mountPath: /data, pvcAccessMode: ReadWriteOnce, pvcStorageClass: gp3-ext4, pvcStorageCapacity: 1Gi}` |    no    |
 | statefulSetOptions.name | Volume and `volumeClaimTemplate` name; mount name must match this value                     |                           `string`                            | `data`  |    no    |
 | statefulSetOptions.mountPath | Container mount path for the StatefulSet volume                                          |                           `string`                            | `/data` |    no    |
-| statefulSetOptions.pvcName | Present in defaults; unused because templates use `statefulSetOptions.name`                |                           `string`                            |  `ebs`  |    no    |
 | statefulSetOptions.pvcAccessMode | PersistentVolumeClaim access mode                                                     |                           `string`                            | `ReadWriteOnce` | no |
 | statefulSetOptions.pvcStorageClass | PersistentVolumeClaim storage class name                                             |                           `string`                            | `gp3-ext4` | no |
 | statefulSetOptions.pvcStorageCapacity | PersistentVolumeClaim storage request                                              |                           `string`                            |  `1Gi`  |    no    |

@@ -12,9 +12,6 @@ host_data_dir: ''
 command:
 # sleep infinity
 
-# Optional k8s args list; omitted here because `args` is an Ansible reserved name
-# args: []
-
 cpus: 100
 memory: 1G
 
@@ -118,6 +115,7 @@ k8s_max_replicas: 1
 k8s_hpa_enabled: false
 k8s_hpa_target_cpu: 50
 k8s_health_check_path: /
+k8s_args: []
 # Empty dict keeps the generated HTTP probes from ports + k8s_health_check_path
 k8s_liveness_probe: {}
 k8s_readiness_probe: {}

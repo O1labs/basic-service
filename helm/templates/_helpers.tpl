@@ -6,13 +6,6 @@ Expand service names containing embedded templates.
 {{- end -}}
 
 {{/*
-Expand service common names/FQDN containing embedded templates.
-*/}}
-{{- define "basic-service.commonName" -}}
-{{- tpl .Values.commonName . -}}
-{{- end -}}
-
-{{/*
 Expand service labels containing embedded templates.
 */}}
 {{- define "basic-service.labels" -}}

@@ -34,6 +34,15 @@
     - _k8s_cpu_millicores is defined
     - _k8s_memory is defined
 
+- name: Capture Kubernetes args override before command parsing
+  ansible.builtin.set_fact:
+    _k8s_args_override: >-
+      {{
+        args
+        if (args is defined and args is not none and args is sequence)
+        else k8s_args
+      }}
+
 - name: Parse Kubernetes command string into command and args
   ansible.builtin.set_fact:
     k8s_command: "{{ [command.split()[0]] }}"
@@ -64,11 +73,10 @@
     - command is sequence
     - command | length > 0
 
-- name: Use Kubernetes args list as-is
+- name: Apply Kubernetes args override
   ansible.builtin.set_fact:
-    k8s_args: "{{ args }}"
+    k8s_args: "{{ _k8s_args_override }}"
   when:
-    - args is defined
-    - args is not none
-    - args is sequence
-    - args | length > 0
+    - _k8s_args_override is defined
+    - _k8s_args_override is sequence
+    - _k8s_args_override | length > 0
