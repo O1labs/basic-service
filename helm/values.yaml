@@ -1,5 +1,4 @@
 name: foo-service
-commonName: foo-service.foo
 namespace: foo
 image: nginx:1.27
 command: []
@@ -105,7 +104,6 @@ podManagementPolicy: OrderedReady
 statefulSetOptions:
   name: data
   mountPath: /data
-  pvcName: ebs
   pvcAccessMode: ReadWriteOnce
   pvcStorageClass: gp3-ext4
   pvcStorageCapacity: 1Gi

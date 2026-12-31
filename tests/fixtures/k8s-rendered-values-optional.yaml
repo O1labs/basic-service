@@ -1,6 +1,5 @@
 ---
 name: fixture-optional
-commonName: fixture-optional.local
 namespace: fixture
 createNamespace: false
 image: nginx:1.27

@@ -1,7 +1,6 @@
 id: 1
 name: foo-service-{{.Values.id}}
 environment: t-foo
-commonName: foo-service-{{.Values.id}}.t-foo-test
 namespace: foo
 createNamespace: true
 
@@ -88,9 +87,6 @@ serviceRoles:
           - list
 
 deployStatefulSet: false
-pvcName: ebs
-pvcStorageClass: gp3-ext4
-pvcStorageCapacity: 1Gi
 
 deployStrategy:
   type: RollingUpdate

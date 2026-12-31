@@ -1,6 +1,5 @@
 ---
 name: fixture-service
-commonName: fixture-service.local
 namespace: fixture
 createNamespace: false
 image: nginx:1.27

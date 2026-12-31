@@ -24,7 +24,7 @@ The Helm chart requires Kubernetes 1.19 or later (`kubeVersion: ">=1.19.0-0"`), 
 |   _setup_mode_   |  infrastructure provisioning setup mode (`container, k8s, systemd, install`)  |   `undefined`    |
 |     _name_      |                 name of service to deploy                  |    **required**    |
 |     _command_     |             Command and arguments to execute on startup (omit in `container`/`k8s` to use the image ENTRYPOINT/CMD)              |    ` `    |
-|     _args_     |             Optional `k8s` argument list; otherwise derived from `command` when it is a string              | `undefined` |
+|     _image_     |             container image used by `container` and `k8s` modes              |    ` `    |
 |     _user_     |             service user to setup              |    `<operating-user>`    |
 |     _group_     |             service group to setup              |    `<operating-user>`    |
 |    _config_     |  configuration files associated with the service to mount  |       `{}`       |
@@ -33,7 +33,7 @@ The Helm chart requires Kubernetes 1.19 or later (`kubeVersion: ">=1.19.0-0"`), 
 |    _data_dirs_    |  directory mappings to store service runtime/operational data |      `{}`      |
 |  _host_data_dir_  |   host directory for general deployment operations    |    ``    |
 | _setup_iptables_ | manage INPUT iptables rules for configured ingress ports | `false` |
-|     _cpus_      |  CPU resources each deployed service can use (either percentage for systemd or cores for containers)   |      `100`       |
+|     _cpus_      |  CPU resources each deployed service can use (percentage for systemd; cores for containers and k8s)   |      `100`       |
 |    _memory_     | available memory resources each deployed service can use |       `1G`       |
 | _restart_policy_ |                  service restart policy                  | `on-failure` |
 |   _uninstall_   |    whether to remove installed service and artifacts    |     `false`      |
@@ -42,7 +42,6 @@ The Helm chart requires Kubernetes 1.19 or later (`kubeVersion: ">=1.19.0-0"`), 
 
 |       var       |                        description                         |     default      |
 | :-------------: | :--------------------------------------------------------: | :--------------: |
-|     _image_     |             service container image to deploy              |    ` `    |
 |     _network_mode_     |             container network to attach ([more info](https://docs.ansible.com/ansible/latest/collections/community/docker/docker_container_module.html#parameter-network_mode)); ports are not published for `host`, `none` or `container:<name>`              |    `bridge`    |
 |     _capabilities_     |             Linux capabilities to add, e.g. `NET_ADMIN`, `NET_RAW`              |    `[]`    |
 |     _binary_url_     |             URL of the binary file or archive to download and bind-mount into the container              |    ` `    |
@@ -70,53 +69,9 @@ A redeploy overwrites `<unit_path>/<name>.service`, but systemd keeps applying d
 
 ### Kubernetes (k8s)
 
-To authorize access to the target Kubernetes cluster, set the following environment variables:
-```bash
-export KUBECONFIG=<path-to-the-kubeconfig-file>
-export KUBE_CONTEXT=<context-within-the-kubeconfig-to-use>
-```
+Set `KUBECONFIG` and, if needed, `KUBE_CONTEXT` for the target cluster.
 
-With `setup_mode: k8s` the role renders Helm values from the same variables used by the `container`, `systemd`, and `install` modes, then deploys the bundled chart. Set `helm_render_values_from_role: false` to deploy with `helm_values_path` alone.
-
-| var | description | default |
-| :--- | :--- | :--- |
-| **Helm release** | | |
-| `helm_chart_path` | Path to the Helm chart used for the release (relative paths resolve against the role) | `helm` |
-| `helm_namespace` | Namespace to deploy into; also rendered into the chart values | `default` |
-| `helm_create_namespace` | Create the target namespace during the Helm install | `true` |
-| `helm_wait` | Wait for chart resources to become ready | `true` |
-| `helm_atomic` | Roll back failed installs and upgrades | `true` |
-| `helm_timeout` | Timeout for Helm operations | `10m` |
-| **Helm values** | | |
-| `helm_render_values_from_role` | Map shared role vars (`image`, `config`, `ports`, `cpus`, `memory`, …) into chart values | `true` |
-| `helm_values_path` | Optional values overlay merged after the rendered values (relative paths resolve against the role) | `""` |
-| `helm_rendered_values_path` | Destination for values rendered from role vars | `/tmp/<name>-helm-values.yaml` |
-| **Workload and networking** | | |
-| `k8s_deploy_stateful_set` | Render a StatefulSet instead of a Deployment | `false` |
-| `k8s_min_replicas` | Minimum replica count | `1` |
-| `k8s_max_replicas` | Maximum replica count | `1` |
-| `k8s_hpa_enabled` | Enable the chart HPA | `false` |
-| `k8s_hpa_target_cpu` | HPA target CPU utilization percentage | `50` |
-| `k8s_health_check_path` | HTTP path for the generated liveness/readiness probes | `/` |
-| `k8s_liveness_probe` | Optional liveness probe override; empty dict keeps the generated HTTP probe | `{}` |
-| `k8s_readiness_probe` | Optional readiness probe override; empty dict keeps the generated HTTP probe | `{}` |
-| `k8s_service_type` | Service type | `ClusterIP` |
-| `k8s_ingress_enabled` | Enable the chart ingress | `false` |
-| `k8s_ingress_class` | Ingress class name | `nginx` |
-| `k8s_ingress_host` | Ingress hostname; empty falls back to the service name | `""` |
-| **Observability and metadata** | | |
-| `k8s_service_monitor_enabled` | Enable the chart ServiceMonitor (requires the Prometheus Operator CRDs) | `false` |
-| `k8s_service_monitor_path` | Metrics path for the ServiceMonitor | `/metrics` |
-| `k8s_labels` | Extra labels added to the rendered resources | `{}` |
-| `k8s_annotations` | Extra annotations added to the workload | `{}` |
-
-> **Note**
->
-> The following are derived from existing role variables, not configured under `k8s_*`:
->
-> - Container `command` and `args` — from `command` and optional `args`
-> - CPU and memory requests/limits — from `cpus` and `memory`
-> - Liveness and readiness probes — from the first entry in `ports` and `k8s_health_check_path`, or optional `k8s_liveness_probe` / `k8s_readiness_probe` overrides
+`setup_mode: k8s` deploys the bundled chart from the shared vars above (`name`, `image`, `command`, `config`, `config_env`, `ports`, `data_dirs`, `cpus`, `memory`). k8s-only knobs (`helm_*`, `k8s_*`) and chart values are documented in [helm/README.md](./helm/README.md).
 
 ## Containerized Apps
 - [O1 Containers](https://github.com/O1labs/containers)
@@ -162,7 +117,7 @@ One schema for `container`, `systemd`, `k8s`, and `install` — swap `setup_mode
 
 ### Prometheus — systemd or k8s
 
-Play `vars` and a YAML anchor share config across runtimes. For k8s, set `KUBECONFIG` / `KUBE_CONTEXT` ([Kubernetes variables](#kubernetes-k8s)).
+Play `vars` and a YAML anchor share config across runtimes. For k8s, set `KUBECONFIG` / `KUBE_CONTEXT` ([Kubernetes](#kubernetes-k8s)).
 
 ```yaml
 - name: Prometheus on systemd
