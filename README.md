@@ -11,9 +11,20 @@ Configure and operate a basic cloud-native service: running anything from web3 b
 
 ## Requirements
 
-`Systemd`, installation of the `docker` engine or a `Kubernetes` cluster.
+Match the runtime to `setup_mode`:
 
-The Helm chart requires Kubernetes 1.19 or later (`kubeVersion: ">=1.19.0-0"`), which is the first release serving the stable `networking.k8s.io/v1` Ingress API.
+- `systemd`: Linux host
+- `container`: Docker engine
+- `k8s`: Kubernetes 1.19+ (stable Ingress API)
+- `install`: no service runtime
+
+Then install role dependencies:
+
+```bash
+ansible-galaxy install -r requirements.yml
+```
+
+See [requirements.yml](./requirements.yml).
 
 ## Role Variables
 
@@ -62,37 +73,29 @@ The Helm chart requires Kubernetes 1.19 or later (`kubeVersion: ">=1.19.0-0"`), 
 |   _systemd.enable_accounting_   |    enable systemd resource accounting (CPU, Memory, IO, Tasks, IP)    |     `true`      |
 | _systemd_environment_directive_ | additional raw values for the systemd `Environment` directive | `""` |
 |   _systemd.unit_path_   |    systemd unit directory used for rendering, drop-in pruning and uninstall    |     `/etc/systemd/system`      |
-|   _systemd.prune_dropins_   |    remove `*.conf` drop-ins under `<name>.service.d` that the role did not write, then reload and restart    |     `true`      |
+|   _systemd.prune_dropins_   |    remove `*.conf` drop-ins under `<name>.service.d` except names in `keep_dropins`, then reload and restart    |     `true`      |
 |   _systemd.keep_dropins_   |    drop-in file names preserved across redeploys, e.g. `[operator.conf]`    |     `[]`      |
 
-A redeploy overwrites `<unit_path>/<name>.service`, but systemd keeps applying drop-ins left in `<name>.service.d/`, so a stale `CPUQuota`, `MemoryHigh` or `Restart` would outlive the catalog. With `prune_dropins`, the role deletes every `*.conf` drop-in it did not write, then reloads and restarts so the new values reach the running process. Drop-ins added on purpose must be listed in `keep_dropins`; the keep list does not survive uninstall.
+Redeploy rewrites `<name>.service`. Leftover `*.conf` files in `<name>.service.d/` still apply.
+
+- Default prune deletes those files unless named in `systemd.keep_dropins`, then reloads and restarts
+- Set `systemd.prune_dropins: false` to leave drop-ins alone
+- Uninstall removes the drop-in directory
 
 ### Kubernetes (k8s)
 
-Set `KUBECONFIG` and, if needed, `KUBE_CONTEXT` for the target cluster.
+Set `KUBECONFIG` and, if needed, `KUBE_CONTEXT`.
 
-`setup_mode: k8s` deploys the bundled chart from the shared vars above (`name`, `image`, `command`, `config`, `config_env`, `ports`, `data_dirs`, `cpus`, `memory`). k8s-only knobs (`helm_*`, `k8s_*`) and chart values are documented in [helm/README.md](./helm/README.md).
+Uses the Common vars. Chart knobs (`helm_*`, `k8s_*`) are in [helm/README.md](./helm/README.md).
 
 ## Containerized Apps
 - [O1 Containers](https://github.com/O1labs/containers)
 - [Dockerhub](https://hub.docker.com/search?q=)
 - [Quay.io](https://quay.io/search)
 
-## Dependencies
-
-Install role and collection requirements:
-
-```bash
-ansible-galaxy install -r requirements.yml
-```
-
-See [requirements.yml](./requirements.yml) for the full list (includes `ansible-role-systemd` and `community.docker`).
-
 ## Example Playbook
 
-One schema for `container`, `systemd`, `k8s`, and `install` — swap `setup_mode`; the role derives mounts, ports, firewall rules, unit files, and Helm values from shared dicts.
-
-*Molecule CI: [tests/molecule/](./tests/molecule/).*
+Swap `setup_mode` to change runtime. Molecule coverage: [tests/molecule/](./tests/molecule/).
 
 ### Container
 
@@ -110,75 +113,62 @@ One schema for `container`, `systemd`, `k8s`, and `install` — swap `setup_mode
         cpus: 0.5
         memory: 128M
         ports:
-          http:
-            ingressPort: 8080
-            servicePort: 80
+          http: { ingressPort: 8080, servicePort: 80 }
 ```
 
-### Prometheus — systemd or k8s
-
-Play `vars` and a YAML anchor share config across runtimes. For k8s, set `KUBECONFIG` / `KUBE_CONTEXT` ([Kubernetes](#kubernetes-k8s)).
+### Prometheus on systemd
 
 ```yaml
-- name: Prometheus on systemd
-  hosts: monitoring
+- hosts: monitoring
   become: true
-  vars:
-    prometheus_root: /var/lib/prometheus
-    prometheus_data_dir: "{{ prometheus_root }}/data"
-    prometheus_config: /etc/prometheus/prometheus.yml
-    prometheus: &prometheus
-      name: prometheus
-      memory: 512M
-      ports:
-        prometheus: { ingressPort: 9090, servicePort: 9090 }
-      config:
-        prometheus.yml:
-          destinationPath: "{{ prometheus_config }}"
-          data: |
-            global:
-              scrape_interval: 15s
-            scrape_configs:
-              - job_name: prometheus
-                static_configs:
-                  - targets: ["localhost:9090"]
   roles:
     - role: basic-service
       vars:
-        <<: *prometheus
         setup_mode: systemd
+        name: prometheus
         user: prometheus
         cpus: 50
+        memory: 512M
         binary_url: https://github.com/prometheus/prometheus/releases/download/v2.47.0/prometheus-2.47.0.linux-amd64.tar.gz
         binary_strip_components: 1
-        binary_file_name_override: "{{ name }}"
-        command: >
-          /usr/local/bin/{{ name }}
-          --config.file={{ prometheus_root }}{{ prometheus_config }}
-          --storage.tsdb.path={{ prometheus_data_dir }}
-        host_data_dir: "{{ prometheus_root }}"
+        binary_file_name_override: prometheus
+        command: /usr/local/bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/var/lib/prometheus
+        ports:
+          http: { ingressPort: 9090, servicePort: 9090 }
+        config:
+          prometheus.yml:
+            destinationPath: /etc/prometheus/prometheus.yml
+            data: |
+              global: { scrape_interval: 15s }
         data_dirs:
-          prometheus_data:
-            hostPath: "{{ prometheus_data_dir }}"
-            appPath: "{{ prometheus_data_dir }}"
-        setup_iptables: true
-        systemd:
-          enable_accounting: true
+          data: { hostPath: /var/lib/prometheus, appPath: /var/lib/prometheus }
+```
 
-- name: Prometheus on Kubernetes
-  hosts: localhost
+### Prometheus on Kubernetes
+
+Set `KUBECONFIG` first. The image already starts Prometheus with `/etc/prometheus/prometheus.yml`.
+
+```yaml
+- hosts: localhost
   connection: local
   roles:
     - role: basic-service
       vars:
-        <<: *prometheus
         setup_mode: k8s
+        name: prometheus
         image: prom/prometheus:v2.47.0
         helm_namespace: monitoring
         cpus: 0.5
-        command: >
-          --config.file={{ prometheus_config }}
-          --storage.tsdb.path=/prometheus
+        memory: 512M
+        ports:
+          http: { ingressPort: 9090, servicePort: 9090 }
+        config:
+          prometheus.yml:
+            destinationPath: /etc/prometheus/prometheus.yml
+            data: |
+              global: { scrape_interval: 15s }
+        data_dirs:
+          data: { hostPath: /tmp/prometheus, appPath: /prometheus }
         k8s_health_check_path: /-/healthy
 ```
 
@@ -248,27 +238,25 @@ Play `vars` and a YAML anchor share config across runtimes. For k8s, set `KUBECO
 ### Install / uninstall
 
 ```yaml
-- name: Install jq CLI
-  hosts: all
+- hosts: all
   become: true
-  vars:
-    jq_tool: &jq_tool
-      setup_mode: install
-      name: jq
-      binary_url: https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-amd64
-      binary_file_name_override: "{{ name }}"
   roles:
     - role: basic-service
       vars:
-        <<: *jq_tool
+        setup_mode: install
+        name: jq
+        binary_url: https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-amd64
+        binary_file_name_override: jq
 
-- name: Remove jq CLI
-  hosts: all
+- hosts: all
   become: true
   roles:
     - role: basic-service
       vars:
-        <<: *jq_tool
+        setup_mode: install
+        name: jq
+        binary_url: https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-amd64
+        binary_file_name_override: jq
         uninstall: true
 ```
 
